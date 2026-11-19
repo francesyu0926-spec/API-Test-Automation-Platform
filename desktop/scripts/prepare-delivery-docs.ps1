@@ -15,6 +15,8 @@ $names = @(
     "PRODUCT-MANUAL.html",
     "PRODUCT-MANUAL.md",
     "PRODUCT-MANUAL-DETAILED.md",
+    "PRODUCT-MANUAL-DETAILED.pdf",
+    "PRODUCT-MANUAL-DETAILED.html",
     "ROADMAP-DELIVERY.md",
     "DELIVERY-LAYOUT.md"
 )

@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN" xml:lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>API Test Platform 产品说明书</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">API Test Platform 产品说明书</h1>
+</header>
+<h1 id="api-test-platformatp产品说明书">API Test
+Platform（ATP）产品说明书</h1>
+<p><strong>版本</strong>：0.1.0（桌面端 Electron）<br />
+<strong>适用对象</strong>：测试工程师、后端开发、实施交付人员<br />
+<strong>文档类型</strong>：纯文字说明（不含截图）<br />
+<strong>最后更新</strong>：2026-11-19</p>
+<hr />
+<h2 id="产品概述">1. 产品概述</h2>
+<h3 id="产品定位">1.1 产品定位</h3>
+<p>API Test Platform（以下简称 <strong>ATP</strong>）是一套面向 API
+接口测试与轻量压测的<strong>桌面应用 +
+文件仓库</strong>平台。其核心特点：</p>
+<ul>
+<li><strong>Postman 式交互</strong>：API 工作台调试 HTTP /
+WebSocket，管理集合与环境变量。</li>
+<li><strong>YAML
+用例驱动</strong>：用例、套件、环境以文件形式保存在仓库，便于 Git 评审与
+CI 集成。</li>
+<li><strong>真实流量反哺</strong>：通过 MITM 抓包将浏览器/App
+流量转为用例或集合请求。</li>
+<li><strong>套件自动化</strong>：按项目、环境批量执行用例，结果逐步落盘。</li>
+<li><strong>JMeter 压测衔接</strong>：从工作台或集合生成
+JMX，本机执行并查看 JTL / 历史。</li>
+</ul>
+<p><strong>无关系型数据库</strong>：状态全部落在磁盘目录（<code>projects/</code>、<code>runs/</code>、<code>captures/</code>
+等），由 ATP 引擎原子写入。</p>
+<h3 id="技术架构简述">1.2 技术架构简述</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>层级</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>桌面壳</td>
+<td>Electron + React（<code>desktop/</code>）</td>
+</tr>
+<tr>
+<td>执行引擎</td>
+<td>Python 包 <code>atp</code>（<code>python -m atp.cli</code>）</td>
+</tr>
+<tr>
+<td>数据根目录</td>
+<td>默认仓库根 <code>ATP_REPO_ROOT</code>（安装包内
+<code>platform/</code> 或开发时仓库上一级）</td>
+</tr>
+<tr>
+<td>抓包</td>
+<td>mitmproxy（可选依赖 <code>requirements-capture.txt</code>）</td>
+</tr>
+<tr>
+<td>压测</td>
+<td>本机 Apache JMeter（标准安装包需自行安装；完整版可内置
+runtime）</td>
+</tr>
+</tbody>
+</table>
+<h3 id="导航与快捷键">1.3 导航与快捷键</h3>
+<p>左侧主导航分为三组（<strong>Alt+数字</strong> 可快速切换）：</p>
+<table>
+<thead>
+<tr>
+<th>快捷键</th>
+<th>模块</th>
+<th>分组</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Alt+1</td>
+<td>API 工作台</td>
+<td>开发与压测</td>
+</tr>
+<tr>
+<td>Alt+2</td>
+<td>负载测试</td>
+<td>开发与压测</td>
+</tr>
+<tr>
+<td>Alt+3</td>
+<td>抓包</td>
+<td>资产与流量</td>
+</tr>
+<tr>
+<td>Alt+4</td>
+<td>项目与用例</td>
+<td>资产与流量</td>
+</tr>
+<tr>
+<td>Alt+5</td>
+<td>套件执行</td>
+<td>自动化</td>
+</tr>
+<tr>
+<td>Alt+6</td>
+<td>执行记录</td>
+<td>自动化</td>
+</tr>
+</tbody>
+</table>
+<p>左下角 <strong>偏好设置</strong>：配置超大 JTL
+的默认流式解析模式（极速 / 深度）。</p>
+<p>顶栏展示当前 <strong>工作区 / 项目</strong>
+切换（影响环境变量、用例目录、集合路径）。</p>
+<hr />
+<h2 id="安装与启动">2. 安装与启动</h2>
+<h3 id="windows-交付物">2.1 Windows 交付物</h3>
+<p>在 <code>desktop</code> 目录执行 <code>npm run pack:win</code> 后，在
+<code>release/</code>（或自定义 <code>release-build/</code>）生成：</p>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>文件</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>API Test Platform-x.x.x-x64.exe</code></td>
+<td>NSIS 安装程序（可选安装目录、桌面快捷方式）</td>
+</tr>
+<tr>
+<td><code>API Test Platform-x.x.x-portable-x64.exe</code></td>
+<td>绿色便携版</td>
+</tr>
+<tr>
+<td><code>win-unpacked/API Test Platform.exe</code></td>
+<td>解压即运行的未打包目录</td>
+</tr>
+</tbody>
+</table>
+<p><strong>完整版</strong>（<code>npm run pack:win:full</code>）额外捆绑
+Python / JMeter 运行时，适合无外网、无法自备依赖的客户机。</p>
+<h3 id="运行依赖标准版">2.2 运行依赖（标准版）</h3>
+<ul>
+<li>Windows 10/11 x64<br />
+</li>
+<li><strong>Python 3</strong>（用于套件执行、抓包 ingest、CLI）<br />
+</li>
+<li><strong>JMeter</strong>（仅负载测试需要，且路径需在系统或可发现位置）<br />
+</li>
+<li>抓包功能需安装 mitmproxy 及受信任证书（见第 5 章）</li>
+</ul>
+<h3 id="环境变量">2.3 环境变量</h3>
+<table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
+<thead>
+<tr>
+<th>变量</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ATP_REPO_ROOT</code></td>
+<td>指向平台数据仓库根（含
+<code>projects/</code>、<code>runs/</code>）；未设置时由安装目录
+<code>resources/platform</code> 或开发目录推断</td>
+</tr>
+</tbody>
+</table>
+<h3 id="打包前注意">2.4 打包前注意</h3>
+<p>若 <code>desktop/release</code> 下旧版 <code>app.asar</code>
+被正在运行的 ATP 占用，打包会失败。请先完全退出 ATP 与
+<code>npm run dev</code>，或指定 <code>electron-builder</code>
+输出到其它目录。</p>
+<hr />
+<h2 id="数据模型与目录约定">3. 数据模型与目录约定</h2>
+<h3 id="仓库根目录结构">3.1 仓库根目录结构</h3>
+<pre class="text"><code>projects/&lt;项目ID&gt;/
+  project.yaml          # 项目元数据
+  environments/         # dev.yaml、prod.yaml；密钥用 *.local.yaml（勿提交 Git）
+  cases/*.yaml          # 可执行用例（请求 + 断言）
+  suites/*.yaml         # 套件（用例 ID 列表）
+  collections/*.json    # API 工作台集合（多请求 JSON）
+  captures/             # 可选，项目级抓包配置
+runs/
+  index.json            # 执行索引（单写者、原子更新）
+  by-month/*.json       # 按月索引
+  &lt;run-id&gt;/
+    summary.json        # 汇总：通过/失败数、环境、套件名
+    steps/*.json        # 逐步请求与断言明细
+captures/&lt;session-id&gt;/  # 抓包会话（交易索引、原始流量）</code></pre>
+<h3 id="用例-yaml-要点">3.2 用例 YAML 要点</h3>
+<p>每个 <code>cases/&lt;名称&gt;.yaml</code> 通常包含：</p>
+<ul>
+<li><code>name</code>、<code>description</code><br />
+</li>
+<li><code>request</code>：<code>method</code>、<code>url</code>（支持
+<code>{{base_url}}</code>
+等变量）、<code>headers</code>、<code>body</code><br />
+</li>
+<li><code>assertions</code>：<code>status</code>、<code>duration_ms</code>、<code>body_contains</code>
+等</li>
+</ul>
+<p>套件 <code>suites/&lt;名称&gt;.yaml</code> 中的 <code>cases</code>
+数组引用用例文件名（不含扩展名）。</p>
+<h3 id="环境与变量">3.3 环境与变量</h3>
+<ul>
+<li>公共变量写在 <code>environments/&lt;env&gt;.yaml</code> 的
+<code>variables</code> 段。<br />
+</li>
+<li>敏感值（token、cookie）写入同名
+<strong><code>*.local.yaml</code></strong>，与公共文件合并后参与替换。<br />
+</li>
+<li>工作台 Send、套件执行、负载测试采样器均解析
+<code>{{变量名}}</code>；未定义时 ATP 会提示打开环境变量面板。</li>
+</ul>
+<h3 id="集合-json">3.4 集合 JSON</h3>
+<p><code>collections/&lt;模块ID&gt;.json</code> 保存 Postman
+风格请求列表：<code>id</code>、<code>name</code>、<code>method</code>、<code>url</code>、<code>headers</code>、<code>body</code>、<strong><code>preRequestScript</code>
+/ <code>testScript</code></strong>（工作台 Scripts 页）等。<br />
+保存到集合时可同步写出对应 YAML 用例（便于套件执行）。</p>
+<hr />
+<h2 id="api-工作台alt1">4. API 工作台（Alt+1）</h2>
+<h3 id="功能总览">4.1 功能总览</h3>
+<p>API 工作台用于单请求调试与集合管理，支持：</p>
+<ul>
+<li>HTTP 全部常见方法；<strong>WebSocket</strong>（<code>wss://</code>
+Connect / Send / 消息日志）<br />
+</li>
+<li>Params、Headers、Body（raw + Content-Type）<br />
+</li>
+<li><strong>Scripts</strong>：Before request / After response（Postman
+式 <code>pm.*</code>）<br />
+</li>
+<li>响应：<strong>Body</strong>（可视化表格 / JSON
+文本）、<strong>Headers</strong>、<strong>Tests</strong>（脚本断言 +
+Console）<br />
+</li>
+<li>环境变量解析、TLS 忽略、业务登录提示（根据响应体引导配置
+token）<br />
+</li>
+<li><strong>保存到集合</strong>、同步 YAML 用例、导入
+<strong>cURL</strong>、删除请求/分组<br />
+</li>
+<li>响应 JSON <strong>可视化勾选导出</strong>（CSV / Excel 等）</li>
+</ul>
+<h3 id="布局说明">4.2 布局说明</h3>
+<ul>
+<li><strong>左侧</strong>：集合模块选择、请求列表（按文件夹分组）、新建/删除集合。<br />
+</li>
+<li><strong>中部上方</strong>：协议切换（HTTP /
+WS）、方法、URL、Send。<br />
+</li>
+<li><strong>元信息行</strong>：请求名称、分组；保存、更多操作（生成
+cURL、删除等）。<br />
+</li>
+<li><strong>请求区标签</strong>：Params · Headers · Body ·
+<strong>Scripts</strong>（仅 HTTP）。<br />
+</li>
+<li><strong>可拖动分隔条</strong>：调整请求区与响应区高度。<br />
+</li>
+<li><strong>响应区</strong>：状态码、耗时、大小；Body
+可视化与格式化开关。</li>
+</ul>
+<h3 id="params-与-headers">4.3 Params 与 Headers</h3>
+<ul>
+<li>表格编辑键值对，支持启用/禁用行、批量编辑、拖拽排序。<br />
+</li>
+<li>Headers 计数显示在标签上。<br />
+</li>
+<li>URL 与 Query 联动；Send 前合并生效。</li>
+</ul>
+<h3 id="body">4.4 Body</h3>
+<ul>
+<li>模式：<code>none</code> / <code>raw</code>。<br />
+</li>
+<li>Raw 支持 Content-Type 选择（JSON、表单、XML 等）。<br />
+</li>
+<li>WebSocket 下 Body 标签为 <strong>Message</strong>（发送内容）。</li>
+</ul>
+<h3 id="scriptshttp">4.5 Scripts（HTTP）</h3>
+<h4 id="入口">4.5.1 入口</h4>
+<p>打开 <strong>Scripts</strong> 标签后，左侧为 <strong>Before
+request</strong> / <strong>After
+response</strong>（样式与主侧栏菜单一致），右侧为 <strong>带语法高亮的
+JavaScript 编辑器</strong>（行号、关键字与字符串着色）。</p>
+<h4 id="执行时机">4.5.2 执行时机</h4>
+<ol type="1">
+<li>点击 <strong>Send</strong> 后，若存在 Before request
+脚本，先执行；失败则中止请求并提示。<br />
+</li>
+<li>发送 HTTP 请求。<br />
+</li>
+<li>若存在 After response 脚本，在收到响应后执行。</li>
+</ol>
+<p>脚本可修改请求 URL/Method/Body/Headers，以及环境变量（仅当次 Send
+与后续变量合并逻辑以实际实现为准）。</p>
+<h4 id="pm-与-console-api子集">4.5.3 <code>pm</code> 与
+<code>console</code> API（子集）</h4>
+<table>
+<thead>
+<tr>
+<th>对象 / 方法</th>
+<th>阶段</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pm.environment.get/set/unset</code></td>
+<td>两阶段</td>
+<td>读写当前环境变量</td>
+</tr>
+<tr>
+<td><code>pm.variables.*</code></td>
+<td>两阶段</td>
+<td>同上（别名）</td>
+</tr>
+<tr>
+<td><code>pm.request.url/method/body</code></td>
+<td>Before</td>
+<td>读写请求草稿</td>
+</tr>
+<tr>
+<td><code>pm.request.headers.add/upsert/remove</code></td>
+<td>Before</td>
+<td>增删改 Header</td>
+</tr>
+<tr>
+<td><code>pm.response.code/status/responseTime</code></td>
+<td>After</td>
+<td>响应元数据</td>
+</tr>
+<tr>
+<td><code>pm.response.json()</code> / <code>text()</code></td>
+<td>After</td>
+<td>响应体</td>
+</tr>
+<tr>
+<td><code>pm.test(name, fn)</code></td>
+<td>After</td>
+<td>注册测试项</td>
+</tr>
+<tr>
+<td><code>pm.expect(x).to.eql(y)</code> 等</td>
+<td>After</td>
+<td>简单断言</td>
+</tr>
+<tr>
+<td><code>console.log/info/warn/error</code></td>
+<td>两阶段</td>
+<td>输出到 Tests 页 <strong>Console</strong></td>
+</tr>
+</tbody>
+</table>
+<h4 id="tests-与-console-展示">4.5.4 Tests 与 Console 展示</h4>
+<ul>
+<li>响应区 <strong>Tests</strong> 标签：列出 <code>pm.test</code>
+通过/失败；若有日志或测试，Send 后自动切到该标签。<br />
+</li>
+<li><strong>Console</strong> 区块：<code>console.*</code> 输出；若内容为
+JSON，支持 <strong>可视化表格</strong> 与 <strong>JSON 文本</strong>
+切换。<br />
+</li>
+<li>标签角标示例：<code>Tests (1/1)</code> 或
+<code>Tests · 2 log</code>。</li>
+</ul>
+<h3 id="响应-body">4.6 响应 Body</h3>
+<ul>
+<li><strong>可视化</strong>：嵌套 JSON
+展平为可浏览表格，可选行导出。<br />
+</li>
+<li><strong>JSON /
+Raw</strong>：语法高亮代码块；可切换压缩/格式化。<br />
+</li>
+<li>图片响应内联预览；传输错误卡片（TLS、DNS、超时）支持重试与「忽略证书」选项。</li>
+</ul>
+<h3 id="保存与用例同步">4.7 保存与用例同步</h3>
+<ul>
+<li><strong>保存</strong>：写入当前集合 JSON；若请求已关联用例
+stem，可同时更新 <code>cases/*.yaml</code>。<br />
+</li>
+<li>需填写 <strong>请求名称</strong>；可选
+<strong>分组</strong>（文件夹）。<br />
+</li>
+<li>支持从 <strong>项目与用例</strong>
+注入草稿到工作台（打开工作台编辑）。</li>
+</ul>
+<h3 id="导入-curl">4.8 导入 cURL</h3>
+<p>从剪贴板或对话框粘贴 cURL，解析为草稿；若解析出
+Authorization，可提示写入环境变量。</p>
+<h3 id="websocket">4.9 WebSocket</h3>
+<ul>
+<li>URL 使用 <code>wss://</code>；Connect 后下方为
+<strong>Messages</strong> 日志（入站/出站/系统）。<br />
+</li>
+<li>HTTP 探测返回 404 等时，可提示切换 WS 模式。</li>
+</ul>
+<hr />
+<h2 id="抓包alt3">5. 抓包（Alt+3）</h2>
+<h3 id="用途">5.1 用途</h3>
+<p>在真实浏览器或 App 代理下录制 HTTPS 流量，筛选 API 调用，生成
+<strong>YAML 用例</strong> 或 <strong>推送到 API 工作台</strong>。</p>
+<h3 id="代理模式">5.2 代理模式</h3>
+<table>
+<thead>
+<tr>
+<th>模式</th>
+<th>行为</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PAC（按域名）</td>
+<td>仅配置的 API 域名走 MITM，其余直连</td>
+</tr>
+<tr>
+<td>内嵌网页</td>
+<td>广域 PAC，适合 WebView / 壳应用</td>
+</tr>
+<tr>
+<td>全局代理</td>
+<td>全部流量经代理（部分客户端易白屏）</td>
+</tr>
+</tbody>
+</table>
+<p>需安装 mitmproxy 根证书；界面提供证书安装与自检指引。</p>
+<h3 id="会话与交易列表">5.3 会话与交易列表</h3>
+<ul>
+<li>按 <strong>抓包会话</strong>
+列出已录制交易（时间、方法、URL、状态）。<br />
+</li>
+<li>支持搜索、分页、多选。<br />
+</li>
+<li>详情标签：<strong>Response</strong>、<strong>Request</strong>、<strong>cURL</strong>、<strong>YAML</strong>、<strong>Raw</strong>。</li>
+</ul>
+<h3 id="生成资产">5.4 生成资产</h3>
+<ul>
+<li><strong>单条保存为用例</strong>：写入当前项目的
+<code>cases/</code>。<br />
+</li>
+<li><strong>批量保存</strong>：多选交易，统一环境/命名规则。<br />
+</li>
+<li><strong>发送到工作台</strong>：将单条转为草稿立即调试。<br />
+</li>
+<li>可从抓包响应中 <strong>提取鉴权</strong>
+写入环境（与采样器逻辑一致）。</li>
+</ul>
+<h3 id="运维提示">5.5 运维提示</h3>
+<ul>
+<li>抓包自测行（mitm 自身）可过滤。<br />
+</li>
+<li>启动失败时展示 <strong>CaptureStartupIssue</strong>
+检查项（端口占用、二进制缺失等）。</li>
+</ul>
+<hr />
+<h2 id="项目与用例alt4">6. 项目与用例（Alt+4）</h2>
+<h3 id="功能总览-1">6.1 功能总览</h3>
+<p>管理测试资产：<strong>项目</strong>、<strong>YAML
+用例</strong>、<strong>API 集合</strong>、环境与 OpenAPI 导入/导出。</p>
+<p>顶栏操作：<strong>新建项目</strong>、<strong>OpenAPI
+导入</strong>、<strong>OpenAPI
+导出</strong>、<strong>删除项目</strong>、<strong>打开工作台</strong>。</p>
+<h3 id="列表双模式">6.2 列表双模式</h3>
+<table>
+<thead>
+<tr>
+<th>标签</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>YAML</td>
+<td><code>cases/*.yaml</code> 文件名列表，选中后右侧编辑/预览 YAML</td>
+</tr>
+<tr>
+<td>集合</td>
+<td>各集合模块中的请求行（方法标签 + 名称）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>集合列表去重</strong>：与已有 YAML 同 stem、同 URL 指纹、或
+<code>case:</code> 镜像请求不再重复展示；计数为去重后数量。若全部为 YAML
+镜像，显示「与 YAML 用例重复」说明。</p>
+<h3 id="用例编辑">6.3 用例编辑</h3>
+<ul>
+<li>右侧 YAML 编辑器（语法高亮预览区可选）。<br />
+</li>
+<li>新建用例、删除用例、保存。<br />
+</li>
+<li><strong>在工作台编辑</strong>：将用例转为工作台草稿。<br />
+</li>
+<li>从集合行可 <strong>编辑</strong>（工作台）或
+<strong>从集合移除</strong>。</li>
+</ul>
+<h3 id="导出-jmx">6.4 导出 JMX</h3>
+<p>可将当前用例、全部用例或集合请求导出为 JMeter <strong>JMX</strong>
+文件（对话框配置线程组等）。</p>
+<h3 id="openapi">6.5 OpenAPI</h3>
+<ul>
+<li><strong>导入</strong>：从 OpenAPI 3
+创建项目或往项目写入请求/用例（与对话框选项相关）。<br />
+</li>
+<li><strong>导出</strong>：多选项目下 YAML 与集合请求（自动去重），生成
+OpenAPI 3.0 文档。</li>
+</ul>
+<h3 id="刷新">6.6 刷新</h3>
+<p>侧栏或页内 <strong>刷新</strong> 会重新加载用例与集合；缺失时可用 API
+集合 <strong>回写 YAML</strong>（与后端 backfill 逻辑联动）。</p>
+<hr />
+<h2 id="套件执行alt5">7. 套件执行（Alt+5）</h2>
+<h3 id="用途-1">7.1 用途</h3>
+<p>按 <strong>项目 + 套件 + 环境</strong> 批量运行用例，结果写入
+<code>runs/</code> 并在 <strong>执行记录</strong> 中查看。</p>
+<h3 id="配置项">7.2 配置项</h3>
+<ul>
+<li><strong>项目</strong>、<strong>套件</strong>、<strong>环境</strong>
+下拉（自定义选择器样式）。<br />
+</li>
+<li><strong>OpenAPI 导入</strong>
+按钮：快速为套件准备用例/集合（与工具栏一致）。</li>
+</ul>
+<h3 id="运行目标列表">7.3 运行目标列表</h3>
+<p>引擎合并两类目标：</p>
+<ol type="1">
+<li><strong>YAML 用例</strong>（套件 <code>cases</code> 列表中的
+ID）<br />
+</li>
+<li><strong>集合请求</strong>（不在套件 YAML 中、且 URL/用例 stem
+与套件用例不重复的集合项）</li>
+</ol>
+<p>列表支持
+<strong>全选/反选</strong>、按条勾选；可仅运行所选子集。<br />
+集合专属项可能标有「集合」标签；运行前若仅集合无
+YAML，可能自动保存为用例。</p>
+<h3 id="执行与结果">7.4 执行与结果</h3>
+<ul>
+<li>点击 <strong>运行套件</strong>（或「运行所选（N）」）调用 Python
+<code>atp</code> 引擎。<br />
+</li>
+<li>单条失败不致使整批崩溃；错误步骤写入友好 <code>error</code>
+字段。<br />
+</li>
+<li>完成后可跳转 <strong>执行记录</strong> 查看详情。</li>
+</ul>
+<h3 id="cli-等价">7.5 CLI 等价</h3>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode powershell"><code class="sourceCode powershell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>python <span class="op">-</span>m atp<span class="op">.</span><span class="fu">cli</span> run <span class="op">-</span>p <span class="op">&lt;</span>项目ID<span class="op">&gt;</span> <span class="op">-</span>s <span class="op">&lt;</span>套件名<span class="op">&gt;</span> <span class="op">-</span>e <span class="op">&lt;</span>环境名<span class="op">&gt;</span></span></code></pre></div>
+<hr />
+<h2 id="执行记录alt6">8. 执行记录（Alt+6）</h2>
+<h3 id="列表">8.1 列表</h3>
+<p>展示历史 run：<code>runs/index.json</code>
+与按月索引；可按项目筛选。</p>
+<h3 id="详情">8.2 详情</h3>
+<ul>
+<li><strong>摘要</strong>：通过率、开始/结束时间、环境、套件。<br />
+</li>
+<li><strong>步骤列表</strong>：每用例请求方法、URL、状态、断言结果。<br />
+</li>
+<li><strong>响应预览</strong>：JSON 可视化或原始文本；失败步骤展示 error
+与上下文。</li>
+</ul>
+<p>原则：<strong>先写步骤明细，再写
+summary，最后更新索引</strong>（与引擎一致）。</p>
+<hr />
+<h2 id="负载测试alt2">9. 负载测试（Alt+2）</h2>
+<h3 id="主标签">9.1 主标签</h3>
+<table>
+<thead>
+<tr>
+<th>标签</th>
+<th>功能</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>压测配置</td>
+<td>编辑测试计划、线程组、HTTP 采样器；生成 JMX</td>
+</tr>
+<tr>
+<td>执行 JMX</td>
+<td>选择 JMX、启动本机 JMeter、实时日志</td>
+</tr>
+<tr>
+<td>JTL 报告</td>
+<td>加载 JTL，图表与聚合（支持流式解析模式）</td>
+</tr>
+<tr>
+<td>压测历史</td>
+<td>按项目归档历史 run，对比、合并摘要</td>
+</tr>
+</tbody>
+</table>
+<h3 id="压测配置">9.2 压测配置</h3>
+<ul>
+<li>树形配置：<strong>测试计划 → 线程组 → HTTP 请求</strong>。<br />
+</li>
+<li>线程组预设：冒烟 / 轻量 / 默认 /
+压测（线程数、Ramp-Up、循环）。<br />
+</li>
+<li>HTTP 采样器可从 <strong>集合</strong> 或 <strong>YAML 用例</strong>
+导入 URL、Header、Body。<br />
+</li>
+<li>请求体编辑器：<strong>JSON
+语法高亮叠加编辑</strong>（与负载测试采样器一致）。<br />
+</li>
+<li><strong>保存 JMX</strong>：导出到项目 <code>jmx/</code>
+或用户选择路径。</li>
+</ul>
+<h3 id="执行-jmeter">9.3 执行 JMeter</h3>
+<ul>
+<li>检测 JMeter 可执行文件；配置 JVM / 额外参数（以界面为准）。<br />
+</li>
+<li>运行中可停止；输出 JTL 路径。</li>
+</ul>
+<h3 id="jtl-报告">9.4 JTL 报告</h3>
+<ul>
+<li><strong>流式解析模式</strong>（极速 /
+深度）：大文件（&gt;500MB）默认策略见偏好设置。<br />
+</li>
+<li>图表与指标：吞吐量、响应时间分布等（D3 可视化）。<br />
+</li>
+<li>支持导出 PDF 报告（若已配置导出流程）。</li>
+</ul>
+<h3 id="压测历史">9.5 压测历史</h3>
+<ul>
+<li>按项目查看归档 run 目录；列表支持筛选、合并视图、单条摘要。</li>
+</ul>
+<hr />
+<h2 id="全局能力">10. 全局能力</h2>
+<h3 id="项目与工作区">10.1 项目与工作区</h3>
+<ul>
+<li>多项目并存于
+<code>projects/</code>；切换项目刷新环境与用例列表。<br />
+</li>
+<li>新建项目时可选默认 <code>base_url</code>（从当前工作台 URL
+推断）。</li>
+</ul>
+<h3 id="偏好设置">10.2 偏好设置</h3>
+<ul>
+<li><strong>JTL 流式解析默认模式</strong>：影响负载测试页超大 JTL
+的打开策略。<br />
+</li>
+<li>可勾选「同时应用到当前负载测试页」。</li>
+</ul>
+<h3 id="通知与错误边界">10.3 通知与错误边界</h3>
+<ul>
+<li>顶栏 Toast 提示操作结果。<br />
+</li>
+<li>各主面板包裹
+<strong>PanelErrorBoundary</strong>，避免单页崩溃拖垮整应用。</li>
+</ul>
+<h3 id="复制与导出">10.4 复制与导出</h3>
+<ul>
+<li>多处 <strong>复制到剪贴板</strong>（cURL、JSON、响应体）。<br />
+</li>
+<li>工作台 JSON 可视化 <strong>导出选中行</strong> 为 CSV/XLSX 等。</li>
+</ul>
+<hr />
+<h2 id="命令行cli补充">11. 命令行（CLI）补充</h2>
+<p>与桌面共享同一仓库根：</p>
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>python -m atp.cli run -p … -s … -e …</code></td>
+<td>运行套件</td>
+</tr>
+<tr>
+<td><code>python -m atp.cli runs list</code></td>
+<td>列出执行记录</td>
+</tr>
+<tr>
+<td><code>python -m atp.cli capture-start …</code></td>
+<td>创建抓包会话</td>
+</tr>
+<tr>
+<td><code>python -m atp.cli capture-serve …</code></td>
+<td>启动 ingest 服务</td>
+</tr>
+</tbody>
+</table>
+<p>详见仓库 <code>README.md</code> 与
+<code>docs/FILE-STORE.md</code>（若随交付附带）。</p>
+<hr />
+<h2 id="安全与合规建议">12. 安全与合规建议</h2>
+<ol type="1">
+<li><strong>勿将 <code>*.local.yaml</code>、token、Cookie
+提交版本库</strong>。<br />
+</li>
+<li>抓包证书仅用于测试环境；生产流量需合规审批。<br />
+</li>
+<li>安装包未签名时，Windows SmartScreen
+可能提示——需企业侧白名单或代码签名。<br />
+</li>
+<li><code>insecureTls</code>（忽略证书错误）仅用于内网调试。</li>
+</ol>
+<hr />
+<h2 id="常见问题faq">13. 常见问题（FAQ）</h2>
+<table>
+<colgroup>
+<col style="width: 37%" />
+<col style="width: 62%" />
+</colgroup>
+<thead>
+<tr>
+<th>现象</th>
+<th>处理建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>套件执行失败 <code>base_url</code> 为示例域名</td>
+<td>编辑 <code>environments/dev.yaml</code> 或
+<code>dev.local.yaml</code> 设置真实 <code>base_url</code> 与
+<code>{{token}}</code></td>
+</tr>
+<tr>
+<td>打包提示 <code>app.asar</code> 被占用</td>
+<td>退出 ATP 与 Electron 开发进程，删除 <code>desktop/release</code>
+或换输出目录</td>
+</tr>
+<tr>
+<td>抓包无 HTTPS 解密</td>
+<td>安装并信任 mitm 根证书；检查 PAC 域名是否包含目标 API</td>
+</tr>
+<tr>
+<td>Send 提示未定义变量</td>
+<td>打开环境变量面板补全 <code>{{变量}}</code></td>
+</tr>
+<tr>
+<td>集合与 YAML 看起来重复</td>
+<td>集合页已去重；维护以 YAML 为准，集合保存会自动同步</td>
+</tr>
+<tr>
+<td>Scripts 区高度异常</td>
+<td>拖动请求/响应分隔条；Scripts 页会自动扩展请求区</td>
+</tr>
+<tr>
+<td>JMeter 找不到</td>
+<td>安装 JMeter 并配置 PATH，或使用 <code>pack:win:full</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="版本与文档">14. 版本与文档</h2>
+<ul>
+<li>本产品说明书为
+<strong>无截图详细版</strong>，文件名：<code>docs/PRODUCT-MANUAL-DETAILED.md</code>。<br />
+</li>
+<li>若仓库另有带截图的 <code>PRODUCT-MANUAL.md</code> /
+PDF，可与本文件互为补充：本文件侧重全功能文字说明与操作逻辑，彼者侧重界面导引。<br />
+</li>
+<li>功能以当前 <strong>main</strong>
+分支桌面端为准；Scripts、<code>pm.*</code>、Console 可视化、OpenAPI
+导出、集合去重等为 0.1.0 后期增量能力。</li>
+</ul>
+<hr />
+<h2 id="术语表">15. 术语表</h2>
+<table>
+<thead>
+<tr>
+<th>术语</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>用例（Case）</td>
+<td><code>cases/*.yaml</code>，含 request + assertions</td>
+</tr>
+<tr>
+<td>套件（Suite）</td>
+<td><code>suites/*.yaml</code>，用例 ID 列表</td>
+</tr>
+<tr>
+<td>集合（Collection）</td>
+<td>工作台 JSON 模块，多请求</td>
+</tr>
+<tr>
+<td>环境（Environment）</td>
+<td><code>environments/*.yaml</code> + optional
+<code>.local.yaml</code></td>
+</tr>
+<tr>
+<td>Run</td>
+<td>一次套件执行产物目录 <code>runs/&lt;id&gt;/</code></td>
+</tr>
+<tr>
+<td>抓包会话（Session）</td>
+<td><code>captures/&lt;id&gt;/</code> 下索引与流量</td>
+</tr>
+<tr>
+<td>JMX</td>
+<td>JMeter 测试计划文件</td>
+</tr>
+<tr>
+<td>JTL</td>
+<td>JMeter 结果日志</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><strong>版权声明</strong>：API Test Automation Platform ©
+随交付包授权使用。未经授权不得剥离品牌后二次分发安装包。</p>
+</body>
+</html>
