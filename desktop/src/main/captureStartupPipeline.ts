@@ -64,6 +64,58 @@ async function processNameForPid(pid: number): Promise<string> {
   }
 }
 
+const MITM_COMMAND_MARKERS = /mitmdump|mitmproxy|mitm_ingest_addon\.py|-m\s+mitmproxy/i;
+
+async function commandLineForPid(pid: number): Promise<string> {
+  if (platform() !== "win32" || !pid) return "";
+  const readViaCim = async (): Promise<string> => {
+    const { stdout } = await execFileAsync(
+      "powershell",
+      [
+        "-NoProfile",
+        "-Command",
+        `(Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}').CommandLine`,
+      ],
+      { encoding: "utf8", windowsHide: true, timeout: 12000 },
+    );
+    return (stdout ?? "").trim();
+  };
+  const readViaWmic = async (): Promise<string> => {
+    const { stdout } = await execFileAsync(
+      "wmic",
+      ["process", "where", `processid=${pid}`, "get", "commandline", "/format:list"],
+      { encoding: "utf8", windowsHide: true, timeout: 12000 },
+    );
+    const m = stdout.match(/CommandLine=(.+)/i);
+    return (m?.[1] ?? "").trim();
+  };
+  try {
+    const cmd = await readViaCim();
+    if (cmd) return cmd;
+  } catch {
+    /* fall through */
+  }
+  try {
+    return await readViaWmic();
+  } catch {
+    return "";
+  }
+}
+
+/** Windows 上 mitmdump 常显示为 python.exe，需结合命令行判断是否为残留 MITM。 */
+async function isZombieMitmProcess(pid: number, name: string): Promise<boolean> {
+  if (/mitmdump|mitmproxy/i.test(name)) return true;
+  if (!/^python(\.exe)?$/i.test(name)) return false;
+  const cmd = await commandLineForPid(pid);
+  if (cmd) {
+    if (MITM_COMMAND_MARKERS.test(cmd)) return true;
+    const addon = path.join(getRepoRoot(), "scripts", "mitm_ingest_addon.py");
+    if (cmd.includes(addon) || cmd.includes("mitm_ingest_addon")) return true;
+    return false;
+  }
+  return false;
+}
+
 export async function findPortOccupier(port: number): Promise<{ pid: number; name: string } | null> {
   if (platform() !== "win32") return null;
   try {
@@ -96,8 +148,15 @@ async function killPid(pid: number): Promise<void> {
   }
 }
 
-function isMitmProcessName(name: string): boolean {
-  return /mitmdump|mitmproxy/i.test(name);
+/** 若端口被残留 mitmdump 占用则结束进程并释放端口。返回端口是否可用。 */
+export async function tryReleaseZombieMitmOnPort(port: number): Promise<boolean> {
+  if (await tryBindPort(port)) return true;
+  const occupier = await findPortOccupier(port);
+  if (!occupier) return false;
+  if (!(await isZombieMitmProcess(occupier.pid, occupier.name))) return false;
+  await killPid(occupier.pid);
+  await new Promise((r) => setTimeout(r, 400));
+  return tryBindPort(port);
 }
 
 async function findNextFreePort(fromPort: number): Promise<number | null> {
@@ -150,14 +209,10 @@ async function stage2Port(
     return { check: null, listenPort: port };
   }
 
-  const occupier = await findPortOccupier(port);
-  if (occupier && opts.autoKillZombieMitm && isMitmProcessName(occupier.name)) {
-    await killPid(occupier.pid);
-    await new Promise((r) => setTimeout(r, 400));
-    if (await tryBindPort(port)) {
-      return { check: null, listenPort: port };
-    }
+  if (opts.autoKillZombieMitm && (await tryReleaseZombieMitmOnPort(port))) {
+    return { check: null, listenPort: port };
   }
+  const occupier = await findPortOccupier(port);
 
   const suggested = await findNextFreePort(port + 1);
   const occupierName = occupier?.name ?? "未知进程";

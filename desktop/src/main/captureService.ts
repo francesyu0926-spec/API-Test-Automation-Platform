@@ -606,6 +606,8 @@ export async function startMitm(options: {
   const listenPort = options.listenPort ?? 8888;
   const listenHost = "127.0.0.1";
   const root = getRepoRoot();
+  const { tryReleaseZombieMitmOnPort } = await import("./captureStartupPipeline");
+  await tryReleaseZombieMitmOnPort(listenPort);
   const addon = path.join(root, "scripts", "mitm_ingest_addon.py");
   try {
     await fs.access(addon);
