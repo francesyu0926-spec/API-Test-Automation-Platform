@@ -1,5 +1,5 @@
 import type { WorkbenchDraft } from "../../shared/apiWorkbenchTypes";
-import { normalizeRawBodyDraft } from "./apiWorkbenchModel";
+import { jsonTextForParse, normalizeRawBodyDraft } from "./apiWorkbenchModel";
 
 export const WORKBENCH_BODY_KIND_OPTIONS = [
   { value: "none", label: "none" },
@@ -41,7 +41,7 @@ export function jsonBodyStatus(
   if (!isJsonContentType(contentType)) {
     return { valid: true, hint: "" };
   }
-  const t = text.trim();
+  const t = jsonTextForParse(text);
   if (!t) return { valid: true, hint: "空" };
   try {
     JSON.parse(t);

@@ -285,11 +285,28 @@ export function draftToSavedRequest(id: string, draft: WorkbenchDraft): SavedApi
   };
 }
 
+/** 与校验、格式化共用：去掉首尾空白与 UTF-8 BOM，避免「显示有效却格式化失败」。 */
+export function jsonTextForParse(text: string): string {
+  return text.trim().replace(/^\uFEFF/, "");
+}
+
 export function formatJsonBody(text: string): string {
+  const input = jsonTextForParse(text);
+  if (!input) return text;
   try {
-    return JSON.stringify(JSON.parse(text), null, 2);
+    return JSON.stringify(JSON.parse(input), null, 2);
   } catch {
     return text;
+  }
+}
+
+export function tryParseJsonBody(text: string): unknown | undefined {
+  const input = jsonTextForParse(text);
+  if (!input) return undefined;
+  try {
+    return JSON.parse(input);
+  } catch {
+    return undefined;
   }
 }
 

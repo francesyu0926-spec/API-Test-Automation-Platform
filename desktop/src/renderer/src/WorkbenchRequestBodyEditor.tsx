@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import type { WorkbenchDraft } from "../../shared/apiWorkbenchTypes";
-import { formatJsonBody } from "./apiWorkbenchModel";
+import { formatJsonBody, jsonTextForParse, tryParseJsonBody } from "./apiWorkbenchModel";
 import AppCustomSelect from "./AppCustomSelect";
 import { highlightJsonText } from "./jsonSyntaxHighlight";
 import {
@@ -120,12 +120,21 @@ export default function WorkbenchRequestBodyEditor({ draft, onChange, onToast }:
             title="格式化 JSON"
             ariaLabel="格式化 JSON"
             onClick={() => {
+              const parsed = tryParseJsonBody(draft.body);
+              if (parsed === undefined && !jsonTextForParse(draft.body)) {
+                onToast?.("请求体为空");
+                return;
+              }
+              if (parsed === undefined) {
+                onToast?.("JSON 无法解析");
+                return;
+              }
               const formatted = formatJsonBody(draft.body);
               if (formatted !== draft.body) {
                 onChange({ ...draft, body: formatted });
                 onToast?.("已格式化");
               } else {
-                onToast?.(draft.body.trim() ? "JSON 无法解析" : "请求体为空");
+                onToast?.("已是格式化状态");
               }
             }}
           >
