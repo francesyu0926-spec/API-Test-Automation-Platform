@@ -36,6 +36,7 @@ import {
 import { applyImportedCurlAuth, coalesceAuthVariables, unresolvedWorkbenchVars } from "./samplerAuth";
 import CaptureCodeBlock from "./CaptureCodeBlock";
 import WorkbenchScriptEditor from "./WorkbenchScriptEditor";
+import WorkbenchRequestBodyEditor from "./WorkbenchRequestBodyEditor";
 import WorkbenchScriptConsole from "./WorkbenchScriptConsole";
 import JsonResponseView, { type JsonResponseViewHandle } from "./JsonResponseView";
 import { countSelectedRows } from "./jsonVisualSelection";
@@ -86,12 +87,7 @@ type ReqTab = "params" | "headers" | "body" | "scripts";
 type ScriptPane = "prerequest" | "test";
 type Protocol = "http" | "ws";
 
-const HTTP_BODY_CONTENT_TYPES = [
-  { value: "application/json", label: "JSON" },
-  { value: "application/xml", label: "XML" },
-  { value: "text/plain", label: "Text" },
-  { value: "text/html", label: "HTML" },
-] as const;
+const HTTP_METHODS_WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 type WsLogLine = {
   at: string;
@@ -147,6 +143,8 @@ export default function ApiWorkbench({
   const [scriptRunError, setScriptRunError] = useState<string | null>(null);
   const queryKvRef = useRef<WorkbenchKvTableHandle>(null);
   const headersKvRef = useRef<WorkbenchKvTableHandle>(null);
+  const requestZoneRef = useRef<HTMLDivElement>(null);
+  const editorColumnRef = useRef<HTMLElement>(null);
   const [kvBulkOpen, setKvBulkOpen] = useState(false);
 
   useEffect(() => {
@@ -1219,6 +1217,16 @@ export default function ApiWorkbench({
 
   const openCreateProject = () => onRequestCreateProject?.(suggestProjectBaseUrl());
 
+  const clampResponsePaneHeight = (h: number) => {
+    const host = editorColumnRef.current;
+    const minRequest = 120;
+    let max = 720;
+    if (host) {
+      max = Math.min(720, Math.max(160, host.clientHeight - minRequest - 12));
+    }
+    return Math.min(max, Math.max(140, h));
+  };
+
   const onResponseSplitMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     splitDragRef.current = { startY: e.clientY, startH: responsePaneHeightRef.current };
@@ -1227,7 +1235,7 @@ export default function ApiWorkbench({
       const drag = splitDragRef.current;
       if (!drag) return;
       const delta = ev.clientY - drag.startY;
-      const next = Math.min(720, Math.max(140, drag.startH + delta));
+      const next = clampResponsePaneHeight(drag.startH + delta);
       setResponsePaneHeight(next);
     };
     const onUp = () => {
@@ -1251,7 +1259,7 @@ export default function ApiWorkbench({
     const step = e.shiftKey ? 48 : 16;
     setResponsePaneHeight((h) => {
       const next = e.key === "ArrowUp" ? h - step : h + step;
-      return Math.min(720, Math.max(140, next));
+      return clampResponsePaneHeight(next);
     });
   };
 
@@ -1266,8 +1274,25 @@ export default function ApiWorkbench({
   const kvRowCount =
     reqTab === "params" ? draft.query.length : reqTab === "headers" ? draft.headers.length : 0;
   const requestPaneCompact =
-    (reqTab === "body" && protocol === "http" && draft.bodyMode === "none") ||
-    ((reqTab === "params" || reqTab === "headers") && !kvBulkOpen && kvRowCount <= 4);
+    (reqTab === "params" || reqTab === "headers") && !kvBulkOpen && kvRowCount <= 4;
+
+  const selectReqTab = useCallback(
+    (id: ReqTab) => {
+      setReqTab(id);
+      if (
+        id === "body" &&
+        protocol === "http" &&
+        draft.bodyMode === "none" &&
+        HTTP_METHODS_WITH_BODY.has(draft.method)
+      ) {
+        setDraft((d) => normalizeRawBodyDraft({ ...d, bodyMode: "raw" }));
+      }
+      window.requestAnimationFrame(() => {
+        requestZoneRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
+    },
+    [draft.bodyMode, draft.method, protocol],
+  );
 
   const scriptTabBadge = useMemo(() => {
     let n = 0;
@@ -1275,15 +1300,6 @@ export default function ApiWorkbench({
     if (draft.testScript?.trim()) n += 1;
     return n;
   }, [draft.preRequestScript, draft.testScript]);
-
-  const bodyContentTypeOptions = useMemo(() => {
-    const base = HTTP_BODY_CONTENT_TYPES.map((o) => ({ value: o.value, label: o.label }));
-    const cur = draft.bodyContentType;
-    if (cur && !base.some((o) => o.value === cur)) {
-      return [...base, { value: cur, label: cur }];
-    }
-    return base;
-  }, [draft.bodyContentType]);
 
   const switchToWebSocketMode = () => {
     setProtocol("ws");
@@ -1431,7 +1447,7 @@ export default function ApiWorkbench({
           </div>
         </aside>
 
-        <section className="workbench-editor">
+        <section ref={editorColumnRef} className="workbench-editor">
           <div className="workbench-editor-zone workbench-editor-zone--url">
             <div className="workbench-send-row">
               <div
@@ -1618,8 +1634,11 @@ export default function ApiWorkbench({
           </div>
 
           <div
+            ref={requestZoneRef}
             className={`workbench-editor-zone workbench-editor-zone--request${
               requestPaneCompact ? " workbench-editor-zone--request-compact" : ""
+            }${
+              reqTab === "body" ? " workbench-editor-zone--request-body" : ""
             }${
               reqTab === "scripts" && protocol === "http"
                 ? " workbench-editor-zone--request-expanded"
@@ -1627,7 +1646,11 @@ export default function ApiWorkbench({
             }`}
           >
             <div className="workbench-req-tabs-bar">
-              <div className="workbench-req-tabs workbench-req-tabs--segmented" role="tablist" aria-label="请求配置">
+              <div
+                className="workbench-req-tabs workbench-req-tabs--segmented"
+                role="tablist"
+                aria-label="请求配置"
+              >
                 {(
                   [
                     ["params", "Params"],
@@ -1640,11 +1663,13 @@ export default function ApiWorkbench({
                 ).map(([id, label]) => (
                   <button
                     key={id}
+                    id={`workbench-req-tab-${id}`}
                     type="button"
                     role="tab"
                     aria-selected={reqTab === id}
+                    aria-controls={`workbench-req-panel-${id}`}
                     className={`workbench-tab${reqTab === id ? " active" : ""}`}
-                    onClick={() => setReqTab(id)}
+                    onClick={() => selectReqTab(id)}
                   >
                     {label}
                   </button>
@@ -1653,6 +1678,9 @@ export default function ApiWorkbench({
             </div>
 
             <div
+              id={`workbench-req-panel-${reqTab}`}
+              role="tabpanel"
+              aria-labelledby={`workbench-req-tab-${reqTab}`}
               className={`workbench-editor-pane${
                 reqTab === "scripts" && protocol === "http" ? " workbench-editor-pane--scripts" : ""
               }`}
@@ -1736,60 +1764,11 @@ export default function ApiWorkbench({
                   }`}
                 >
                   {protocol === "http" ? (
-                    <>
-                      <div
-                        className="run-detail-segmented workbench-body-mode-segmented"
-                        role="radiogroup"
-                        aria-label="请求体类型"
-                      >
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={draft.bodyMode === "none"}
-                          className={`run-detail-segmented-btn${
-                            draft.bodyMode === "none" ? " run-detail-segmented-btn--active" : ""
-                          }`}
-                          onClick={() => setDraft((d) => ({ ...d, bodyMode: "none" }))}
-                        >
-                          none
-                        </button>
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={draft.bodyMode === "raw"}
-                          className={`run-detail-segmented-btn${
-                            draft.bodyMode === "raw" ? " run-detail-segmented-btn--active" : ""
-                          }`}
-                          onClick={() => setDraft((d) => normalizeRawBodyDraft({ ...d, bodyMode: "raw" }))}
-                        >
-                          raw
-                        </button>
-                      </div>
-                      {draft.bodyMode === "none" ? (
-                        <p className="workbench-body-none-hint">当前请求不包含 Body 数据。</p>
-                      ) : (
-                        <div className="workbench-body-raw">
-                          <div className="workbench-body-raw-toolbar">
-                            <span className="workbench-body-raw-toolbar-label">Content-Type</span>
-                            <AppCustomSelect
-                              variant="inline"
-                              className="workbench-content-type"
-                              value={draft.bodyContentType ?? "application/json"}
-                              ariaLabel="Content-Type"
-                              options={bodyContentTypeOptions}
-                              onChange={(bodyContentType) => setDraft((d) => ({ ...d, bodyContentType }))}
-                            />
-                          </div>
-                          <textarea
-                            className="workbench-body-textarea"
-                            value={draft.body}
-                            spellCheck={false}
-                            placeholder='例如 {"key": "value"}'
-                            onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
-                          />
-                        </div>
-                      )}
-                    </>
+                    <WorkbenchRequestBodyEditor
+                      draft={draft}
+                      onChange={(next) => setDraft(normalizeRawBodyDraft(next))}
+                      onToast={(text) => showToast(text, 2200)}
+                    />
                   ) : (
                     <textarea
                       className="workbench-body-textarea"
@@ -1845,27 +1824,33 @@ export default function ApiWorkbench({
                 ) : (
                   <div className="workbench-resp-tabs workbench-resp-tabs--underline" role="tablist" aria-label="响应">
                     <button
+                      id="workbench-resp-tab-body"
                       type="button"
                       role="tab"
                       aria-selected={respView === "body"}
+                      aria-controls="workbench-resp-panel-body"
                       className={`workbench-resp-tab${respView === "body" ? " workbench-resp-tab--active" : ""}`}
                       onClick={() => setRespView("body")}
                     >
                       Body
                     </button>
                     <button
+                      id="workbench-resp-tab-headers"
                       type="button"
                       role="tab"
                       aria-selected={respView === "headers"}
+                      aria-controls="workbench-resp-panel-headers"
                       className={`workbench-resp-tab${respView === "headers" ? " workbench-resp-tab--active" : ""}`}
                       onClick={() => setRespView("headers")}
                     >
                       Headers
                     </button>
                     <button
+                      id="workbench-resp-tab-tests"
                       type="button"
                       role="tab"
                       aria-selected={respView === "tests"}
+                      aria-controls="workbench-resp-panel-tests"
                       className={`workbench-resp-tab${respView === "tests" ? " workbench-resp-tab--active" : ""}`}
                       onClick={() => setRespView("tests")}
                     >
@@ -2063,7 +2048,12 @@ export default function ApiWorkbench({
                 </button>
               </div>
             ) : null}
-            <div className="workbench-response-body">
+            <div
+              id={`workbench-resp-panel-${respView}`}
+              role="tabpanel"
+              aria-labelledby={`workbench-resp-tab-${respView}`}
+              className="workbench-response-body"
+            >
             {protocol === "ws" ? (
               wsLog.length ? (
                 <pre className="workbench-response-pre workbench-ws-log">
