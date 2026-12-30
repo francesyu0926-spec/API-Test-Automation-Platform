@@ -4,6 +4,7 @@ import { jsonTextForParse, normalizeRawBodyDraft } from "./apiWorkbenchModel";
 export const WORKBENCH_BODY_KIND_OPTIONS = [
   { value: "none", label: "none" },
   { value: "raw:application/json", label: "raw (JSON)" },
+  { value: "raw:application/x-www-form-urlencoded", label: "raw (Form)" },
   { value: "raw:application/xml", label: "raw (XML)" },
   { value: "raw:text/plain", label: "raw (Text)" },
   { value: "raw:text/html", label: "raw (HTML)" },

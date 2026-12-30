@@ -33,6 +33,7 @@ export function isLikelyApiTransaction(t: TxRowLike): boolean {
   if (STATIC_EXT.test(u)) return false;
   if (STATIC_PATH.test(u)) return false;
 
+  if (/\/wsurl\//i.test(u)) return true;
   if (/\/api(\/|$)/i.test(u)) return true;
   if (/\/graphql(\/|$|\?)/i.test(u)) return true;
   if (BUSINESS_PATH.test(u)) return true;

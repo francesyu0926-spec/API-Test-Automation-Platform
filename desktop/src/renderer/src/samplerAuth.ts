@@ -106,14 +106,31 @@ export async function applyImportedCurlAuth(
   project: string,
   envName: string,
   draft: WorkbenchDraft,
+  opts?: { keepLiteralAuthHeaders?: boolean },
 ): Promise<{ draft: WorkbenchDraft; savedKeys: string[] }> {
   const patch = authPatchFromSampler(draft);
-  const templated = templatizeAuthHeaders(draft);
+  const templated = opts?.keepLiteralAuthHeaders ? draft : templatizeAuthHeaders(draft);
   if (!project?.trim() || !envName?.trim() || !Object.keys(patch).length) {
     return { draft: templated, savedKeys: [] };
   }
   await persistEnvVariables(project, envName, patch);
   return { draft: templated, savedKeys: Object.keys(patch) };
+}
+
+/** 抓包/工作台打开：写入环境变量，并保留 Header 明文便于立即 Send */
+export async function syncCaptureAuthToEnv(
+  project: string,
+  envName: string,
+  draft: WorkbenchDraft,
+  tx?: unknown,
+): Promise<{ draft: WorkbenchDraft; savedKeys: string[] }> {
+  const fromTx = tx ? authPatchFromCaptureTx(tx) : {};
+  const fromDraft = authPatchFromSampler(draft);
+  const patch = { ...fromDraft, ...fromTx };
+  if (project?.trim() && envName?.trim() && Object.keys(patch).length) {
+    await persistEnvVariables(project, envName, patch);
+  }
+  return { draft, savedKeys: Object.keys(patch) };
 }
 
 /** 将 Header 中已填写的鉴权头并入变量表（不覆盖已有的非空变量） */

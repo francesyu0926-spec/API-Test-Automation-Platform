@@ -33,14 +33,23 @@ import {
   resolvedUrlLooksLikeWs,
   shouldSuggestWsAfterHttp,
 } from "./workbenchWsHint";
-import { applyImportedCurlAuth, coalesceAuthVariables, unresolvedWorkbenchVars } from "./samplerAuth";
+import {
+  applyImportedCurlAuth,
+  coalesceAuthVariables,
+  syncCaptureAuthToEnv,
+  unresolvedWorkbenchVars,
+} from "./samplerAuth";
 import CaptureCodeBlock from "./CaptureCodeBlock";
 import WorkbenchScriptEditor from "./WorkbenchScriptEditor";
 import WorkbenchRequestBodyEditor from "./WorkbenchRequestBodyEditor";
 import WorkbenchScriptConsole from "./WorkbenchScriptConsole";
 import JsonResponseView, { type JsonResponseViewHandle } from "./JsonResponseView";
 import { countSelectedRows } from "./jsonVisualSelection";
-import { businessLoginHintFromBody, parseResponseJson } from "./parseResponseJson";
+import {
+  businessLoginHintFromBody,
+  parseResponseJson,
+  workbenchAuthWasSent,
+} from "./parseResponseJson";
 import {
   PNG_EXPORT_MAX_ROWS,
   buildExportSheets,
@@ -446,8 +455,17 @@ export default function ApiWorkbench({
     void (async () => {
       try {
         let normalized = syncDraft;
-        const { draft: withAuth } = await applyImportedCurlAuth(project, envName, normalized);
-        normalized = withAuth;
+        const fromCaptureFlow = !openRequestId;
+        if (fromCaptureFlow) {
+          const synced = await syncCaptureAuthToEnv(project, envName, normalized);
+          normalized = synced.draft;
+          if (synced.savedKeys.length) {
+            showToast(`已从抓包同步鉴权：${synced.savedKeys.join("、")}`, 2800);
+          }
+        } else {
+          const { draft: withAuth } = await applyImportedCurlAuth(project, envName, normalized);
+          normalized = withAuth;
+        }
         let vars: Record<string, string> = {};
         if (project) {
           await refreshVariables();
@@ -753,9 +771,14 @@ export default function ApiWorkbench({
       if (shouldSuggestWsAfterHttp(res.status, payload.url, payload.method)) {
         setWsSwitchHint(true);
       }
-      const loginHint = businessLoginHintFromBody(res.bodyText);
+      const authSent = workbenchAuthWasSent(payload.headers);
+      const loginHint = businessLoginHintFromBody(res.bodyText, { authHeadersSent: authSent });
       if (loginHint) {
-        openEnvConfig(loginHint, { markResendAfterSave: true });
+        if (authSent) {
+          showToast(loginHint, 5200);
+        } else {
+          openEnvConfig(loginHint, { markResendAfterSave: true });
+        }
       } else if (res.error && !isWorkbenchTransportFailure(res)) {
         showToast(res.error, 3000);
       }

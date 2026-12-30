@@ -13,6 +13,7 @@ export function looksLikeWebSocketOverHttp(url: string, method: string): boolean
   const m = method.toUpperCase();
   if (m !== "GET" && m !== "POST") return false;
   const u = url.toLowerCase();
+  if (/\/wsurl\//i.test(u)) return true;
   if (/\/ws(\/|$|\?|&)/.test(u)) return true;
   if (/[?&](l|type|channel)=ws[-_]/.test(u)) return true;
   if (u.includes("websocket") || u.includes("/socket")) return true;

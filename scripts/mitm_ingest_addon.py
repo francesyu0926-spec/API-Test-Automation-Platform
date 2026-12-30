@@ -111,7 +111,12 @@ def _post(payload: dict[str, Any]) -> None:
         ctx.log.warn(f"ingest failed ({INGEST_URL}): {e}")
 
 
-def _ingest_flow(flow: http.HTTPFlow, *, ws_payload: dict[str, Any] | None = None) -> None:
+def _ingest_flow(
+    flow: http.HTTPFlow,
+    *,
+    ws_payload: dict[str, Any] | None = None,
+    tags_extra: list[str] | None = None,
+) -> None:
     if flow.request.method == "CONNECT":
         return
     url = flow.request.pretty_url
@@ -122,8 +127,11 @@ def _ingest_flow(flow: http.HTTPFlow, *, ws_payload: dict[str, Any] | None = Non
     resp_content = flow.response.get_content() if flow.response else None
     req_ct = flow.request.headers.get("content-type", "")
     resp_ct = flow.response.headers.get("content-type", "") if flow.response else ""
+    tags = ["mitmproxy"]
+    if tags_extra:
+        tags.extend(tags_extra)
     payload = {
-        "tags": ["mitmproxy"],
+        "tags": tags,
         "request": {
             "method": flow.request.method,
             "url": url,
@@ -148,6 +156,9 @@ class ATPIngestAddon:
     def response(self, flow: http.HTTPFlow) -> None:
         if not flow.response:
             return
+        if flow.response.status_code == 101:
+            _ingest_flow(flow, tags_extra=["websocket-handshake"])
+            return
         _ingest_flow(flow)
 
     def websocket_message(self, flow: http.HTTPFlow) -> None:
@@ -162,12 +173,15 @@ class ATPIngestAddon:
             body_text = body_preview.decode("utf-8")
         except UnicodeDecodeError:
             body_text = f"<binary {len(msg.content)} B>"
+        idx = len(flow.websocket.messages) if flow.websocket else None
         _ingest_flow(
             flow,
+            tags_extra=["websocket-message"],
             ws_payload={
                 "from_client": msg.from_client,
                 "type": msg.type.name if hasattr(msg.type, "name") else str(msg.type),
                 "body": body_text,
+                "index": idx,
             },
         )
 

@@ -12,6 +12,38 @@ const SKIP_HEADERS = new Set([
   "proxy-connection",
 ]);
 
+/** WebSocket 握手头：导入工作台时不应作为 HTTP Send 头发送 */
+const WS_HANDSHAKE_HEADERS = new Set([
+  "upgrade",
+  "connection",
+  "sec-websocket-key",
+  "sec-websocket-version",
+  "sec-websocket-extensions",
+  "sec-websocket-accept",
+]);
+
+export function captureTxIsWebSocket(tx: unknown): boolean {
+  const t = tx as {
+    websocket?: unknown;
+    request?: { url?: string; headers?: Record<string, string> };
+    tags?: string[];
+  };
+  if (t.websocket) return true;
+  if (t.tags?.some((tag) => String(tag).toLowerCase().includes("websocket"))) return true;
+  const u = (t.request?.url ?? "").toLowerCase();
+  if (/\/wsurl\//i.test(u)) return true;
+  for (const [k, v] of Object.entries(t.request?.headers ?? {})) {
+    if (k.toLowerCase() === "upgrade" && String(v).toLowerCase().includes("websocket")) return true;
+  }
+  return false;
+}
+
+function httpsToWssUrl(base: string): string {
+  const t = base.trim();
+  if (/^wss?:\/\//i.test(t)) return t;
+  return t.replace(/^https:\/\//i, "wss://").replace(/^http:\/\//i, "ws://");
+}
+
 export function emptyRow(): KeyValueRow {
   return { key: "", value: "", enabled: true };
 }
@@ -120,11 +152,30 @@ export function inferBodyContentType(headers: Record<string, string> | undefined
   return "text/plain";
 }
 
+/** 集合里误存为 JSON、但正文是 loginCode=…&password=… 等形式时纠正 */
+export function reconcileBodyContentType(
+  stored: string | undefined,
+  headers: KeyValueRow[],
+  body: string,
+): string | undefined {
+  const headerCt = contentTypeFromRows(headers);
+  if (headerCt) return headerCt;
+  const inferred = inferBodyContentType(undefined, body);
+  if (!stored) return inferred;
+  if (/json/i.test(stored) && inferred === "application/x-www-form-urlencoded") {
+    return inferred;
+  }
+  return stored;
+}
+
 /** raw Body 时 Content-Type 仅由 Body 页签控制，不从 Headers 重复发送 */
 export function normalizeRawBodyDraft(draft: WorkbenchDraft): WorkbenchDraft {
   if (draft.bodyMode !== "raw") return draft;
   const fromRows = contentTypeFromRows(draft.headers);
-  const bodyContentType = draft.bodyContentType ?? fromRows ?? inferBodyContentType(undefined, draft.body);
+  const bodyContentType =
+    reconcileBodyContentType(draft.bodyContentType, draft.headers, draft.body) ??
+    fromRows ??
+    inferBodyContentType(undefined, draft.body);
   return {
     ...draft,
     bodyContentType,
@@ -204,19 +255,29 @@ export function captureTxToDraft(tx: unknown): WorkbenchDraft {
       headers?: Record<string, string>;
       body?: unknown;
     };
+    websocket?: { body?: string };
   };
-  const method = (t.request?.method ?? "GET").toUpperCase();
+  const wsCapture = captureTxIsWebSocket(tx);
+  const method = wsCapture ? "GET" : (t.request?.method ?? "GET").toUpperCase();
   const url = t.request?.url ?? "";
   const { baseUrl, query } = splitUrlAndQuery(url);
   const rawHeaders = t.request?.headers;
   let body = "";
   let bodyMode: "none" | "raw" = "none";
-  const rawBody = t.request?.body;
-  if (rawBody != null && rawBody !== "" && method !== "GET" && method !== "HEAD") {
+  const wsMsg = t.websocket?.body?.trim();
+  if (wsMsg) {
     bodyMode = "raw";
-    body = typeof rawBody === "string" ? rawBody : JSON.stringify(rawBody, null, 2);
+    body = wsMsg;
+  } else {
+    const rawBody = t.request?.body;
+    if (rawBody != null && rawBody !== "" && method !== "GET" && method !== "HEAD") {
+      bodyMode = "raw";
+      body = typeof rawBody === "string" ? rawBody : JSON.stringify(rawBody, null, 2);
+    }
   }
-  const headers = headersToRows(rawHeaders);
+  let headerRows = headersToRows(rawHeaders).filter(
+    (r) => !WS_HANDSHAKE_HEADERS.has(r.key.trim().toLowerCase()),
+  );
   let name: string | undefined;
   try {
     const u = new URL(url);
@@ -225,7 +286,10 @@ export function captureTxToDraft(tx: unknown): WorkbenchDraft {
   } catch {
     name = "抓包导入";
   }
-  const promoted = promoteQueryAuthToHeaders(headers, query);
+  const resolvedBase = wsCapture ? httpsToWssUrl(baseUrl) : baseUrl;
+  const promoted = wsCapture
+    ? { headers: headerRows, query }
+    : promoteQueryAuthToHeaders(headerRows, query);
   const draft: WorkbenchDraft = {
     name,
     folder: (() => {
@@ -236,14 +300,14 @@ export function captureTxToDraft(tx: unknown): WorkbenchDraft {
       }
     })(),
     method,
-    url: baseUrl,
+    url: resolvedBase,
     headers: normalizeEditorKvRows(promoted.headers),
     query: normalizeEditorKvRows(promoted.query),
     bodyMode,
     body,
-    bodyContentType: inferBodyContentType(rawHeaders, body),
+    bodyContentType: wsCapture ? "application/json" : inferBodyContentType(rawHeaders, body),
   };
-  return normalizeRawBodyDraft(draft);
+  return wsCapture ? draft : normalizeRawBodyDraft(draft);
 }
 
 export function savedRequestToDraft(req: SavedApiRequest): WorkbenchDraft {
@@ -261,7 +325,8 @@ export function savedRequestToDraft(req: SavedApiRequest): WorkbenchDraft {
     bodyMode: req.bodyMode,
     body: req.body,
     bodyContentType:
-      req.bodyContentType ?? contentTypeFromRows(headers) ?? inferBodyContentType(undefined, req.body),
+      reconcileBodyContentType(req.bodyContentType, headers, req.body) ??
+      inferBodyContentType(undefined, req.body),
     preRequestScript: req.preRequestScript ?? "",
     testScript: req.testScript ?? "",
   };

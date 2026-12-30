@@ -627,6 +627,9 @@ export async function startMitm(options: {
   // 收录：凡经 mitm 的流量都写入 Ingest（域名仅用于 PAC 路由，不再二次过滤）
 
   let mitmErr = "";
+  const appendMitmLog = (chunk: Buffer | string) => {
+    mitmErr += typeof chunk === "string" ? chunk : chunk.toString();
+  };
   const mitmChild = spawn(
     binary,
     [
@@ -646,9 +649,8 @@ export async function startMitm(options: {
       windowsHide: true,
     },
   );
-  mitmChild.stderr?.on("data", (d) => {
-    mitmErr += d.toString();
-  });
+  mitmChild.stderr?.on("data", appendMitmLog);
+  mitmChild.stdout?.on("data", appendMitmLog);
 
   mitmState = { listenHost: "127.0.0.1", listenPort, process: mitmChild };
   mitmChild.on("exit", () => {
@@ -663,11 +665,14 @@ export async function startMitm(options: {
     }
   });
 
-  await new Promise((r) => setTimeout(r, 2000));
-  let listening = await isPortListening(listenPort, listenHost);
-  if (!listening) {
-    await new Promise((r) => setTimeout(r, 1500));
-    listening = await isPortListening(listenPort, listenHost);
+  let listening = false;
+  for (let i = 0; i < 10; i++) {
+    await new Promise((r) => setTimeout(r, 400));
+    if (await isPortListening(listenPort, listenHost)) {
+      listening = true;
+      break;
+    }
+    if (mitmChild.exitCode !== null) break;
   }
   if (!listening) {
     mitmChild.kill();
@@ -755,6 +760,62 @@ export async function startMitm(options: {
   return { ok: true, proxy: `127.0.0.1:${listenPort}`, systemProxyMessage };
 }
 
+type StartMitmOptions = Parameters<typeof startMitm>[0];
+
+/** 开始抓包时自动清理端口冲突、重试并必要时切换端口。 */
+export async function startMitmWithAutoRecover(
+  options: StartMitmOptions,
+  messages: string[],
+): Promise<
+  Awaited<ReturnType<typeof startMitm>> & {
+    listenPort: number;
+  }
+> {
+  const preferred = options.listenPort ?? 8888;
+  const {
+    enumerateCapturePortCandidates,
+    forceReleaseCaptureListenPort,
+    isMitmBindErrorMessage,
+    tryReleaseZombieMitmOnPort,
+  } = await import("./captureStartupPipeline");
+  const ports = await enumerateCapturePortCandidates(preferred, true);
+  let lastError = "";
+
+  for (const port of ports) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await tryReleaseZombieMitmOnPort(port);
+      const forced = await forceReleaseCaptureListenPort(port);
+      if (forced.freed && forced.detail) {
+        messages.push(forced.detail);
+      }
+
+      const result = await startMitm({ ...options, listenPort: port });
+      if (result.ok) {
+        if (port !== preferred) {
+          messages.push(`已自动切换 MITM 端口为 ${port}。`);
+        } else if (attempt > 0) {
+          messages.push(`MITM 已在 ${port} 端口就绪（第 ${attempt + 1} 次尝试）。`);
+        }
+        return { ...result, listenPort: port };
+      }
+
+      lastError = result.error ?? "";
+      const shouldRetry =
+        isMitmBindErrorMessage(lastError) || /启动后立即退出/i.test(lastError);
+      if (!shouldRetry) {
+        break;
+      }
+      messages.push(
+        attempt < 2
+          ? `端口 ${port} 启动 MITM 失败，正在自动清理并重试…`
+          : `端口 ${port} 仍不可用，尝试下一端口…`,
+      );
+    }
+  }
+
+  return { ok: false, error: lastError || "MITM 启动失败", listenPort: preferred };
+}
+
 export function isDesktopTestIngestUrl(url: string): boolean {
   const u = url.toLowerCase();
   if (u.includes("httpbin.org") && u.includes("from=atp-desktop")) return true;
@@ -789,10 +850,20 @@ export async function quickCaptureStart(options: {
   startup?: import("./captureStartupPipeline").CaptureStartupCheck;
 }> {
   const messages: string[] = [];
-  const { runCaptureStartupPipeline } = await import("./captureStartupPipeline");
+  const preferredPort = options.listenPort ?? 8888;
+  const {
+    runCaptureStartupPipeline,
+    tryReleaseZombieMitmOnPort,
+    forceReleaseCaptureListenPort,
+  } = await import("./captureStartupPipeline");
+  await tryReleaseZombieMitmOnPort(preferredPort);
+  const preReleased = await forceReleaseCaptureListenPort(preferredPort);
+  if (preReleased.freed && preReleased.detail) {
+    messages.push(preReleased.detail);
+  }
   const pipeline = await runCaptureStartupPipeline({
-    preferredPort: options.listenPort ?? 8888,
-    autoSwitchPort: options.autoSwitchPort ?? false,
+    preferredPort,
+    autoSwitchPort: options.autoSwitchPort ?? true,
     autoKillZombieMitm: true,
   });
   if (!pipeline.ok) {
@@ -826,23 +897,27 @@ export async function quickCaptureStart(options: {
     );
   }
 
-  const mitm = await startMitm({
-    ingestUrl: ingest.url,
-    hostFilter: options.hostFilter,
-    setSystemProxy: options.setSystemProxy,
-    proxyMode: options.proxyMode,
-    pacHosts: options.hostFilter,
-    listenPort,
-  });
+  const mitm = await startMitmWithAutoRecover(
+    {
+      ingestUrl: ingest.url,
+      hostFilter: options.hostFilter,
+      setSystemProxy: options.setSystemProxy,
+      proxyMode: options.proxyMode,
+      pacHosts: options.hostFilter,
+      listenPort,
+    },
+    messages,
+  );
   if (!mitm.ok) {
     await captureServeStop(false);
     return { ok: false, error: mitm.error, sessionId, messages, startup: pipeline };
   }
+  const activeMitmPort = mitm.listenPort;
   messages.push(`MITM ${mitm.proxy}`);
   if (mitm.systemProxyMessage) messages.push(mitm.systemProxyMessage);
 
   await new Promise((r) => setTimeout(r, 500));
-  const baidu = probeHttpsViaMitm("https://www.baidu.com/", listenPort);
+  const baidu = probeHttpsViaMitm("https://www.baidu.com/", activeMitmPort);
   const mitmRows = await countMitmIngestedTransactions(options.project, sessionId);
   if (baidu.ok) {
     if (mitmRows > 0) {

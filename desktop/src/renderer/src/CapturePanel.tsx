@@ -618,7 +618,7 @@ export default function CapturePanel({
       setSystemProxy: true,
       proxyMode,
       listenPort,
-      autoSwitchPort: opts?.autoSwitchPort ?? false,
+      autoSwitchPort: opts?.autoSwitchPort ?? true,
     });
     setBusy(false);
     if (!res.ok) {
@@ -1055,7 +1055,10 @@ export default function CapturePanel({
             <CaptureStartupIssue issue={startupIssue} busy={busy} onAction={(id) => void onStartupAction(id)} />
           ) : null}
           {capturing ? (
-            <p className="capture-session-brief">抓包进行中，请在目标客户端内操作；停止后将恢复系统上网设置。</p>
+            <p className="capture-session-brief">
+              抓包进行中，请在目标客户端内操作；停止后将恢复系统上网设置。HTTPS 经 MITM 解密后，<strong>WebSocket（如南财 wsUrl/ws-quote）</strong>
+              会记录 101 握手与每条上下行帧（明细标「WebSocket · 上行/下行」）；在工作台打开将自动切为 wss 并保留 URL 上的 token。
+            </p>
           ) : null}
           {capturing && activeSessionId ? (
             <CaptureSessionSummaryRow
@@ -1454,7 +1457,24 @@ export default function CapturePanel({
             onDownloadCurl={downloadCurl}
             onCopyResponseBody={() => void copyResponseBody()}
             onOpenInWorkbench={
-              onOpenInWorkbench ? () => onOpenInWorkbench(captureTxToDraft(selectedTx)) : undefined
+              onOpenInWorkbench
+                ? () => {
+                    void (async () => {
+                      const draft = captureTxToDraft(selectedTx);
+                      if (project && selectedTx) {
+                        const keys = await persistCaseAuthFromCapture(
+                          project,
+                          CAPTURE_CASE_ENV,
+                          selectedTx,
+                        );
+                        if (keys.length) {
+                          showDetailToast(`已同步鉴权到环境：${keys.join("、")}`);
+                        }
+                      }
+                      onOpenInWorkbench(draft);
+                    })();
+                  }
+                : undefined
             }
             onSaveCase={() => setSaveCaseOpen(true)}
             onNotify={showDetailToast}

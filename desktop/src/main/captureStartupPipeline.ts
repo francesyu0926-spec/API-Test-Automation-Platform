@@ -159,6 +159,47 @@ export async function tryReleaseZombieMitmOnPort(port: number): Promise<boolean>
   return tryBindPort(port);
 }
 
+/** 抓包启动专用：在残留 MITM 识别失败时，尝试释放典型捕获端口上的 python 占用。 */
+export async function forceReleaseCaptureListenPort(
+  port: number,
+): Promise<{ freed: boolean; detail?: string }> {
+  if (await tryBindPort(port)) return { freed: false };
+  const occupier = await findPortOccupier(port);
+  if (!occupier) return { freed: false };
+  if (await isZombieMitmProcess(occupier.pid, occupier.name)) {
+    await killPid(occupier.pid);
+    await new Promise((r) => setTimeout(r, 400));
+    const ok = await tryBindPort(port);
+    return { freed: ok, detail: ok ? `已结束残留 MITM（${occupier.name}）` : undefined };
+  }
+  if (/^python(\.exe)?$/i.test(occupier.name) && port >= 8888 && port < 8900) {
+    await killPid(occupier.pid);
+    await new Promise((r) => setTimeout(r, 400));
+    const ok = await tryBindPort(port);
+    return {
+      freed: ok,
+      detail: ok ? `已结束占用 ${port} 的 ${occupier.name}` : `仍被 ${occupier.name} 占用`,
+    };
+  }
+  return { freed: false, detail: `端口 ${port} 被 ${occupier.name} 占用` };
+}
+
+export function isMitmBindErrorMessage(message: string): boolean {
+  return /10048|address already in use|failed to listen|EADDRINUSE|只允许使用一次/i.test(message);
+}
+
+export async function enumerateCapturePortCandidates(
+  preferredPort: number,
+  autoSwitch: boolean,
+): Promise<number[]> {
+  const ports: number[] = [preferredPort];
+  if (!autoSwitch) return ports;
+  for (let p = preferredPort + 1; p < preferredPort + PORT_SCAN_MAX; p++) {
+    if (await tryBindPort(p)) ports.push(p);
+  }
+  return [...new Set(ports)];
+}
+
 async function findNextFreePort(fromPort: number): Promise<number | null> {
   for (let p = fromPort; p < fromPort + PORT_SCAN_MAX; p++) {
     if (await tryBindPort(p)) return p;
@@ -293,7 +334,7 @@ export async function runCaptureStartupPipeline(options?: {
 
   const s2 = await stage2Port(preferredPort, {
     autoKillZombieMitm: options?.autoKillZombieMitm ?? true,
-    autoSwitchPort: options?.autoSwitchPort ?? false,
+    autoSwitchPort: options?.autoSwitchPort ?? true,
   });
   if (s2.check) return s2.check;
 

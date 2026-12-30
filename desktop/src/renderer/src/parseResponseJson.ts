@@ -96,12 +96,33 @@ export function parseResponseJson(bodyText: string, contentType?: string): unkno
 }
 
 /** 南财等业务层 HTTP 200 但 JSON code=401「未登录」 */
-export function businessLoginHintFromBody(bodyText: string): string | null {
+export function businessLoginHintFromBody(
+  bodyText: string,
+  opts?: { authHeadersSent?: boolean },
+): string | null {
   const parsed = parseResponseJson(bodyText);
   if (!parsed || typeof parsed !== "object" || parsed === null) return null;
   const code = (parsed as { code?: unknown }).code;
   const msg = String((parsed as { msg?: unknown }).msg ?? "");
   if (code !== 401 && code !== "401") return null;
   if (!msg.includes("未登录") && !msg.toLowerCase().includes("login")) return null;
-  return `业务未登录（JSON code=401）：会话 token 可能已过期。请点「配置变量」更新 token，或在抓包选中请求后「保存为用例」以同步鉴权。`;
+  if (opts?.authHeadersSent === false) {
+    return `业务未登录（JSON code=401）：请求未携带 token/secret。请从抓包选中有登录态的请求点「在工作台打开」，或点「配置变量」填写 token、secret、terminalenv。`;
+  }
+  if (opts?.authHeadersSent === true) {
+    return `业务未登录（JSON code=401）：鉴权头已发送但服务端仍拒绝。请从抓包重新「在工作台打开」同步最新 Header，或检查 secret/terminalenv 是否与浏览器一致。`;
+  }
+  return `业务未登录（JSON code=401）：请从抓包「在工作台打开」同步鉴权，或在「配置变量」中更新 token/secret。`;
+}
+
+export function workbenchAuthWasSent(headers: Record<string, string>): boolean {
+  for (const key of ["token", "secret", "authorization"] as const) {
+    const val =
+      headers[key] ??
+      headers[key.toUpperCase()] ??
+      Object.entries(headers).find(([k]) => k.toLowerCase() === key)?.[1];
+    const t = val?.trim() ?? "";
+    if (t && !/\{\{\w+\}\}/.test(t)) return true;
+  }
+  return false;
 }

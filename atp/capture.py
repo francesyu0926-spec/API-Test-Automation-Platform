@@ -68,7 +68,7 @@ def ingest_transaction(session_dir: Path, payload: dict[str, Any], redact_header
     if "body" in resp:
         resp["body"] = _truncate_body(resp.get("body"), max_body)
 
-    tx = {
+    tx: dict[str, Any] = {
         "id": tx_id,
         "session_id": session_dir.name,
         "captured_at": utc_now_iso(),
@@ -76,23 +76,28 @@ def ingest_transaction(session_dir: Path, payload: dict[str, Any], redact_header
         "response": resp,
         "tags": payload.get("tags") or [],
     }
+    if payload.get("websocket") is not None:
+        ws = dict(payload["websocket"])
+        if "body" in ws:
+            ws["body"] = _truncate_body(ws.get("body"), max_body)
+        tx["websocket"] = ws
     atomic_write_json(session_dir / "tx" / f"{tx_id}.json", tx)
     method = str(req.get("method", ""))
     url = str(req.get("url", ""))
     path = urlparse(url).path if url else ""
-    append_capture_index(
-        session_dir,
-        {
-            "id": tx_id,
-            "method": method,
-            "path": path,
-            "url": url,
-            "captured_at": tx["captured_at"],
-            "file": f"tx/{tx_id}.json",
-            "status": int(resp.get("status") or 0),
-            "duration_ms": resp.get("duration_ms"),
-        },
-    )
+    index_row: dict[str, Any] = {
+        "id": tx_id,
+        "method": method,
+        "path": path,
+        "url": url,
+        "captured_at": tx["captured_at"],
+        "file": f"tx/{tx_id}.json",
+        "status": int(resp.get("status") or 0),
+        "duration_ms": resp.get("duration_ms"),
+    }
+    if tx.get("websocket") is not None:
+        index_row["websocket"] = True
+    append_capture_index(session_dir, index_row)
     return tx_id
 
 
