@@ -365,6 +365,16 @@ export function formatJsonBody(text: string): string {
   }
 }
 
+export function minifyJsonBody(text: string): string {
+  const input = jsonTextForParse(text);
+  if (!input) return text;
+  try {
+    return JSON.stringify(JSON.parse(input));
+  } catch {
+    return text;
+  }
+}
+
 export function tryParseJsonBody(text: string): unknown | undefined {
   const input = jsonTextForParse(text);
   if (!input) return undefined;

@@ -42,6 +42,8 @@ import {
 import CaptureCodeBlock from "./CaptureCodeBlock";
 import WorkbenchScriptEditor from "./WorkbenchScriptEditor";
 import WorkbenchRequestBodyEditor from "./WorkbenchRequestBodyEditor";
+import WorkbenchWsMessageEditor from "./WorkbenchWsMessageEditor";
+import WorkbenchWsLogPanel, { WS_LOG_MAX_LINES, type WsLogLine } from "./WorkbenchWsLogPanel";
 import WorkbenchScriptConsole from "./WorkbenchScriptConsole";
 import JsonResponseView, { type JsonResponseViewHandle } from "./JsonResponseView";
 import { countSelectedRows } from "./jsonVisualSelection";
@@ -97,12 +99,6 @@ type ScriptPane = "prerequest" | "test";
 type Protocol = "http" | "ws";
 
 const HTTP_METHODS_WITH_BODY = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-
-type WsLogLine = {
-  at: string;
-  kind: "sys" | "in" | "out" | "err";
-  text: string;
-};
 
 function isWsUrl(url: string): boolean {
   const u = url.trim().toLowerCase();
@@ -297,7 +293,11 @@ export default function ApiWorkbench({
 
 
   const appendWsLog = useCallback((kind: WsLogLine["kind"], text: string) => {
-    setWsLog((prev) => [...prev, { at: formatWsTime(), kind, text }]);
+    setWsLog((prev) => {
+      const next = [...prev, { at: formatWsTime(), kind, text }];
+      if (next.length <= WS_LOG_MAX_LINES) return next;
+      return next.slice(-WS_LOG_MAX_LINES);
+    });
   }, []);
 
   const resetWsSession = useCallback(() => {
@@ -343,7 +343,7 @@ export default function ApiWorkbench({
       if (ev.type === "open") {
         setWsConnecting(false);
         setWsOpen(true);
-        appendWsLog("sys", "已连接 (OPEN)");
+        appendWsLog("sys", "已连接");
       } else if (ev.type === "message") {
         const prefix = ev.binary ? `[binary ${ev.binarySize ?? 0} B] ` : "";
         appendWsLog("in", `${prefix}${ev.data ?? ""}`);
@@ -449,8 +449,10 @@ export default function ApiWorkbench({
   setActiveRequestId(openRequestId ?? null);
   setResponse(null);
   resetWsSession();
-  if (isWsUrl(syncDraft.url)) setProtocol("ws");
-  else setProtocol("http");
+  if (isWsUrl(syncDraft.url)) {
+    setProtocol("ws");
+    setReqTab("body");
+  } else setProtocol("http");
   setDraftImporting(true);
     void (async () => {
       try {
@@ -528,8 +530,10 @@ export default function ApiWorkbench({
     setDraft(nextDraft);
     setResponse(null);
     resetWsSession();
-    if (req.method === "WS" || isWsUrl(nextDraft.url)) setProtocol("ws");
-    else setProtocol("http");
+    if (req.method === "WS" || isWsUrl(nextDraft.url)) {
+      setProtocol("ws");
+      setReqTab("body");
+    } else setProtocol("http");
   }, [collection, resetWsSession]);
 
   const folderGroups = useMemo(() => {
@@ -561,8 +565,10 @@ export default function ApiWorkbench({
     setDraft(nextDraft);
     setResponse(null);
     resetWsSession();
-    if (req.method === "WS" || isWsUrl(nextDraft.url)) setProtocol("ws");
-    else setProtocol("http");
+    if (req.method === "WS" || isWsUrl(nextDraft.url)) {
+      setProtocol("ws");
+      setReqTab("body");
+    } else setProtocol("http");
   };
 
   const newRequest = () => {
@@ -1240,15 +1246,19 @@ export default function ApiWorkbench({
 
   const openCreateProject = () => onRequestCreateProject?.(suggestProjectBaseUrl());
 
-  const clampResponsePaneHeight = (h: number) => {
-    const host = editorColumnRef.current;
-    const minRequest = 120;
-    let max = 720;
-    if (host) {
-      max = Math.min(720, Math.max(160, host.clientHeight - minRequest - 12));
-    }
-    return Math.min(max, Math.max(140, h));
-  };
+  const clampResponsePaneHeight = useCallback(
+    (h: number) => {
+      const host = editorColumnRef.current;
+      const minRequest = protocol === "ws" ? 180 : 160;
+      const cap = protocol === "ws" ? 420 : 720;
+      let max = cap;
+      if (host) {
+        max = Math.min(cap, Math.max(160, host.clientHeight - minRequest - 12));
+      }
+      return Math.min(max, Math.max(140, h));
+    },
+    [protocol],
+  );
 
   const onResponseSplitMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -1293,6 +1303,16 @@ export default function ApiWorkbench({
       /* ignore */
     }
   }, [responsePaneHeight]);
+
+  useEffect(() => {
+    const syncHeight = () => {
+      setResponsePaneHeight((h) => clampResponsePaneHeight(h));
+    };
+    syncHeight();
+    window.addEventListener("resize", syncHeight);
+    return () => window.removeEventListener("resize", syncHeight);
+  }, [clampResponsePaneHeight, protocol]);
+
 
   const kvRowCount =
     reqTab === "params" ? draft.query.length : reqTab === "headers" ? draft.headers.length : 0;
@@ -1488,7 +1508,20 @@ export default function ApiWorkbench({
                       { value: "http", label: "HTTP" },
                       { value: "ws", label: "WS" },
                     ]}
-                    onChange={(v) => setProtocol(v as Protocol)}
+                    onChange={(v) => {
+                      const p = v as Protocol;
+                      setProtocol(p);
+                      if (p === "ws") {
+                        setReqTab("body");
+                        const host = editorColumnRef.current;
+                        const target = host
+                          ? Math.round(host.clientHeight * 0.58)
+                          : 280;
+                        setResponsePaneHeight((h) =>
+                          clampResponsePaneHeight(Math.min(h, target)),
+                        );
+                      }
+                    }}
                   />
                   {protocol === "http" ? (
                     <AppCustomSelect
@@ -1663,51 +1696,87 @@ export default function ApiWorkbench({
             }${
               reqTab === "body" ? " workbench-editor-zone--request-body" : ""
             }${
+              protocol === "ws" ? " workbench-editor-zone--ws" : ""
+            }${
               reqTab === "scripts" && protocol === "http"
                 ? " workbench-editor-zone--request-expanded"
                 : ""
             }`}
           >
-            <div className="workbench-req-tabs-bar">
-              <div
-                className="workbench-req-tabs workbench-req-tabs--segmented"
-                role="tablist"
-                aria-label="请求配置"
-              >
-                {(
-                  [
-                    ["params", "Params"],
-                    ["headers", `Headers (${headerCount})`],
-                    ["body", protocol === "ws" ? "Message" : "Body"],
-                    ...(protocol === "http"
-                      ? ([["scripts", `Scripts${scriptTabBadge ? ` (${scriptTabBadge})` : ""}`]] as const)
-                      : []),
-                  ] as const
-                ).map(([id, label]) => (
+            <div className="workbench-req-card">
+              <div className="workbench-req-tabs-bar">
+                <div
+                  className="workbench-req-tabs workbench-req-tabs--segmented"
+                  role="tablist"
+                  aria-label="请求配置"
+                >
                   <button
-                    key={id}
-                    id={`workbench-req-tab-${id}`}
+                    id="workbench-req-tab-params"
                     type="button"
                     role="tab"
-                    aria-selected={reqTab === id}
-                    aria-controls={`workbench-req-panel-${id}`}
-                    className={`workbench-tab${reqTab === id ? " active" : ""}`}
-                    onClick={() => selectReqTab(id)}
+                    aria-selected={reqTab === "params"}
+                    aria-controls="workbench-req-panel-params"
+                    className={`workbench-tab${reqTab === "params" ? " active" : ""}`}
+                    onClick={() => selectReqTab("params")}
                   >
-                    {label}
+                    Params
                   </button>
-                ))}
+                  <button
+                    id="workbench-req-tab-headers"
+                    type="button"
+                    role="tab"
+                    aria-selected={reqTab === "headers"}
+                    aria-controls="workbench-req-panel-headers"
+                    className={`workbench-tab${reqTab === "headers" ? " active" : ""}`}
+                    onClick={() => selectReqTab("headers")}
+                  >
+                    Headers
+                    {headerCount > 0 ? (
+                      <span className="workbench-tab-badge" aria-label={`${headerCount} 个头`}>
+                        {headerCount}
+                      </span>
+                    ) : null}
+                  </button>
+                  <button
+                    id="workbench-req-tab-body"
+                    type="button"
+                    role="tab"
+                    aria-selected={reqTab === "body"}
+                    aria-controls="workbench-req-panel-body"
+                    className={`workbench-tab${reqTab === "body" ? " active" : ""}`}
+                    onClick={() => selectReqTab("body")}
+                  >
+                    {protocol === "ws" ? "发送消息" : "Body"}
+                  </button>
+                  {protocol === "http" ? (
+                    <button
+                      id="workbench-req-tab-scripts"
+                      type="button"
+                      role="tab"
+                      aria-selected={reqTab === "scripts"}
+                      aria-controls="workbench-req-panel-scripts"
+                      className={`workbench-tab${reqTab === "scripts" ? " active" : ""}`}
+                      onClick={() => selectReqTab("scripts")}
+                    >
+                      Scripts
+                      {scriptTabBadge > 0 ? (
+                        <span className="workbench-tab-badge" aria-label={`${scriptTabBadge} 个脚本`}>
+                          {scriptTabBadge}
+                        </span>
+                      ) : null}
+                    </button>
+                  ) : null}
+                </div>
               </div>
-            </div>
 
-            <div
-              id={`workbench-req-panel-${reqTab}`}
-              role="tabpanel"
-              aria-labelledby={`workbench-req-tab-${reqTab}`}
-              className={`workbench-editor-pane${
-                reqTab === "scripts" && protocol === "http" ? " workbench-editor-pane--scripts" : ""
-              }`}
-            >
+              <div
+                id={`workbench-req-panel-${reqTab}`}
+                role="tabpanel"
+                aria-labelledby={`workbench-req-tab-${reqTab}`}
+                className={`workbench-editor-pane${
+                  reqTab === "scripts" && protocol === "http" ? " workbench-editor-pane--scripts" : ""
+                }${reqTab === "body" && protocol === "ws" ? " workbench-editor-pane--ws-message" : ""}`}
+              >
               {reqTab === "params" && (
                 <WorkbenchKvTable
                   ref={queryKvRef}
@@ -1793,18 +1862,15 @@ export default function ApiWorkbench({
                       onToast={(text) => showToast(text, 2200)}
                     />
                   ) : (
-                    <textarea
-                      className="workbench-body-textarea"
+                    <WorkbenchWsMessageEditor
                       value={draft.body}
-                      spellCheck={false}
-                      placeholder="连接后点击 Send 发送此消息…"
-                      onChange={(e) =>
-                        setDraft((d) => ({ ...d, bodyMode: "raw", body: e.target.value }))
-                      }
+                      onChange={(body) => setDraft((d) => ({ ...d, bodyMode: "raw", body }))}
+                      onToast={(text) => showToast(text, 2200)}
                     />
                   )}
                 </div>
               )}
+              </div>
             </div>
           </div>
 
@@ -1816,11 +1882,23 @@ export default function ApiWorkbench({
             tabIndex={0}
             onMouseDown={onResponseSplitMouseDown}
             onKeyDown={onResponseSplitKeyDown}
-            title="拖动调整下方 Messages / Response 区域高度"
+            title="拖动调整下方消息日志高度；双击恢复默认（约 4:6）"
+            onDoubleClick={() => {
+              const host = editorColumnRef.current;
+              const reset =
+                protocol === "ws" && host
+                  ? Math.round(host.clientHeight * 0.58)
+                  : protocol === "ws"
+                    ? 280
+                    : 300;
+              setResponsePaneHeight(clampResponsePaneHeight(reset));
+            }}
           />
 
           <div
-            className="workbench-editor-zone workbench-editor-zone--response workbench-response"
+            className={`workbench-editor-zone workbench-editor-zone--response workbench-response${
+              protocol === "ws" ? " workbench-response--ws" : ""
+            }`}
             style={{
               flex: "0 0 auto",
               height: responsePaneHeight,
@@ -1828,23 +1906,9 @@ export default function ApiWorkbench({
               maxHeight: "min(72vh, 720px)",
             }}
           >
+            {protocol !== "ws" ? (
             <div className="workbench-response-head">
               <div className="workbench-response-head-row workbench-response-head-row--primary">
-                {protocol === "ws" ? (
-                  <span className="workbench-response-title workbench-response-title--ws">
-                    <span
-                      className={`workbench-ws-status-dot workbench-ws-status-dot--sm${
-                        wsOpen
-                          ? " workbench-ws-status-dot--open"
-                          : wsConnecting
-                            ? " workbench-ws-status-dot--connecting"
-                            : " workbench-ws-status-dot--closed"
-                      }`}
-                      aria-hidden
-                    />
-                    Messages
-                  </span>
-                ) : (
                   <div className="workbench-resp-tabs workbench-resp-tabs--underline" role="tablist" aria-label="响应">
                     <button
                       id="workbench-resp-tab-body"
@@ -1885,7 +1949,6 @@ export default function ApiWorkbench({
                           : ""}
                     </button>
                   </div>
-                )}
                 {protocol === "http" && response ? (
                   <div className="workbench-status-chips" role="group" aria-label="响应摘要">
                     <span
@@ -1911,14 +1974,6 @@ export default function ApiWorkbench({
                       {response.bodySize} B
                     </span>
                   </div>
-                ) : null}
-                {protocol === "ws" ? (
-                  <span
-                    className={`workbench-status-chip workbench-status-chip--code ${wsOpen ? "ok" : wsConnecting ? "" : "err"}`}
-                  >
-                    <span className="workbench-status-chip-dot" aria-hidden />
-                    {wsOpen ? "OPEN" : wsConnecting ? "CONNECTING…" : "CLOSED"}
-                  </span>
                 ) : null}
               </div>
               {protocol === "http" && responseJson != null && respView === "body" ? (
@@ -2050,15 +2105,9 @@ export default function ApiWorkbench({
                     </div>
                   )}
                 </div>
-              ) : protocol === "ws" && wsLog.length > 0 ? (
-                <div className="workbench-response-head-row workbench-response-head-row--tools">
-                  <span className="workbench-response-head-spacer" />
-                  <button type="button" className="workbench-tab small" onClick={() => setWsLog([])}>
-                    清空
-                  </button>
-                </div>
               ) : null}
             </div>
+            ) : null}
             {protocol === "http" && wsSwitchHint && response ? (
               <div className="workbench-ws-hint">
                 <p>
@@ -2072,31 +2121,18 @@ export default function ApiWorkbench({
               </div>
             ) : null}
             <div
-              id={`workbench-resp-panel-${respView}`}
+              id={protocol === "ws" ? "workbench-ws-log-panel" : `workbench-resp-panel-${respView}`}
               role="tabpanel"
-              aria-labelledby={`workbench-resp-tab-${respView}`}
-              className="workbench-response-body"
+              aria-labelledby={protocol === "ws" ? undefined : `workbench-resp-tab-${respView}`}
+              className={`workbench-response-body${protocol === "ws" ? " workbench-response-body--ws" : ""}`}
             >
             {protocol === "ws" ? (
-              wsLog.length ? (
-                <pre className="workbench-response-pre workbench-ws-log">
-                  {wsLog.map((line, i) => (
-                    <span key={i} className={`ws-log-line ws-log-${line.kind}`}>
-                      [{line.at}] {line.kind === "in" ? "←" : line.kind === "out" ? "→" : "·"} {line.text}
-                      {"\n"}
-                    </span>
-                  ))}
-                </pre>
-              ) : (
-                <div className="workbench-response-placeholder">
-                  <div className="workbench-response-empty">
-                    <span className="workbench-response-empty-glyph" aria-hidden>
-                      ◇
-                    </span>
-                    <p className="workbench-response-placeholder-hint">Connect 后消息将显示在此处</p>
-                  </div>
-                </div>
-              )
+              <WorkbenchWsLogPanel
+                lines={wsLog}
+                connState={wsOpen ? "open" : wsConnecting ? "connecting" : "closed"}
+                onClear={() => setWsLog([])}
+                onToast={(text) => showToast(text, 2200)}
+              />
             ) : !response ? (
               <div className="workbench-response-placeholder">
                 <div className="workbench-response-empty">

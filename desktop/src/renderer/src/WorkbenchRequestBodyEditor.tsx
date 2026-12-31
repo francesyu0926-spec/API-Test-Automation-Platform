@@ -220,25 +220,29 @@ async function copyText(text: string, onToast?: (t: string) => void) {
   }
 }
 
-function WorkbenchRawBodyEditor({
+export function WorkbenchRawBodyEditor({
   value,
   contentType,
   onChange,
   className,
+  placeholder,
+  ariaLabel,
 }: {
   value: string;
   contentType: string;
   onChange: (v: string) => void;
   className?: string;
+  placeholder?: string;
+  ariaLabel?: string;
 }) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
   const lineCount = useMemo(() => Math.max(1, value.split("\n").length), [value]);
-  const highlighted = useMemo(
-    () => (isJsonContentType(contentType) ? highlightJsonText(value || " ") : value || " "),
-    [value, contentType],
-  );
+  const highlighted = useMemo(() => {
+    if (!value) return null;
+    return isJsonContentType(contentType) ? highlightJsonText(value) : value;
+  }, [value, contentType]);
 
   const syncScroll = () => {
     const ta = taRef.current;
@@ -264,17 +268,15 @@ function WorkbenchRawBodyEditor({
           className="loadtest-sampler-body-highlight capture-code-block-scroll"
           aria-hidden
         >
-          <pre className="capture-code-block-pre">
-            {isJsonContentType(contentType) ? highlighted : value || " "}
-          </pre>
+          <pre className="capture-code-block-pre">{highlighted ?? "\u00a0"}</pre>
         </div>
         <textarea
           ref={taRef}
           className="loadtest-sampler-body-input"
           value={value}
           spellCheck={false}
-          placeholder='例如 {"key": "value"}'
-          aria-label="请求体正文"
+          placeholder={placeholder ?? '例如 {"key": "value"}'}
+          aria-label={ariaLabel ?? "请求体正文"}
           onChange={(e) => onChange(e.target.value)}
           onScroll={syncScroll}
         />
